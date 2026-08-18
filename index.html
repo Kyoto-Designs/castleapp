@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Meu Perfil - Castle</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        castle: { dark: '#0a0a0c', card: '#141417', border: '#27272a', muted: '#a1a1aa' }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { background-color: theme('colors.castle.dark'); color: #ffffff; -webkit-font-smoothing: antialiased; }
+        .animate-fade-in { animation: fadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .animate-spin-fast { animation: spin 0.8s linear infinite; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .tap-effect:active { transform: scale(0.96); transition: transform 0.1s; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0a0a0c; }
+        ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-10 px-5 sm:px-8">
+
+    <main class="w-full max-w-2xl flex flex-col items-center">
+        
+        <!-- Header Controls -->
+        <div class="w-full flex justify-between items-center mb-8 px-2">
+            <div id="status-badge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-zinc-900 border border-zinc-800 text-zinc-300 transition-colors">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                <span id="status-text">Conectando...</span>
+            </div>
+            
+            <button onclick="loadProfileData()" id="refresh-btn" class="p-2 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white transition-all tap-effect" title="Atualizar dados">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Profile Section -->
+        <header class="flex flex-col items-center w-full text-center">
+            <div class="relative mb-5">
+                <div id="avatar-skeleton" class="w-28 h-28 rounded-full bg-zinc-800 animate-pulse border-2 border-zinc-700"></div>
+                <img id="profile-picture" src="" alt="Profile" class="hidden w-28 h-28 rounded-full object-cover border-2 border-zinc-700 shadow-2xl bg-zinc-900">
+            </div>
+            
+            <div id="name-skeleton" class="h-8 w-48 bg-zinc-800 rounded-lg animate-pulse mb-3"></div>
+            <h1 id="username" class="hidden text-2xl md:text-3xl font-extrabold tracking-tight text-white"></h1>
+            
+            <div id="bio-skeleton" class="h-4 w-64 bg-zinc-800 rounded animate-pulse mb-2"></div>
+            <p id="bio" class="hidden text-sm md:text-base text-zinc-400 max-w-md mt-2 leading-relaxed"></p>
+
+            <a id="castle-main-link" href="https://s.castle.xyz/1qEcIG3fuA1Y" target="_blank" rel="noopener noreferrer" 
+               class="mt-8 flex items-center justify-center gap-2 bg-white text-black font-bold py-3.5 px-8 rounded-full w-full sm:w-auto hover:bg-zinc-200 tap-effect">
+                <span>Open in Castle</span>
+                <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+            </a>
+        </header>
+
+        <!-- Error State -->
+        <div id="error-message" class="hidden mt-8 w-full bg-red-900/20 border border-red-500/30 text-red-400 p-4 rounded-xl text-center text-sm font-medium">
+            Não foi possível carregar os dados. Verifique a URL da API ou sua conexão.
+        </div>
+
+        <!-- Decks Section -->
+        <section class="w-full mt-14" id="decks-section">
+            <div class="flex items-center justify-between mb-5 px-1">
+                <h2 class="text-lg font-bold flex items-center gap-2 text-white">
+                    <i data-lucide="layers" class="w-5 h-5 text-zinc-400"></i>
+                    Latest Decks
+                </h2>
+            </div>
+            
+            <div id="decks-container" class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
+                <!-- Skeletons -->
+                <div class="deck-skeleton bg-zinc-900 border border-zinc-800 rounded-2xl p-3 flex flex-col gap-3">
+                    <div class="w-full h-40 bg-zinc-800 rounded-xl animate-pulse"></div>
+                    <div class="h-4 w-3/4 bg-zinc-800 rounded animate-pulse"></div>
+                </div>
+                <div class="deck-skeleton bg-zinc-900 border border-zinc-800 rounded-2xl p-3 flex flex-col gap-3">
+                    <div class="w-full h-40 bg-zinc-800 rounded-xl animate-pulse"></div>
+                    <div class="h-4 w-3/4 bg-zinc-800 rounded animate-pulse"></div>
+                </div>
+            </div>
+        </section>
+
+        <footer class="mt-16 pb-6 text-center text-xs text-zinc-600">
+            Powered by Cloudflare Workers • Atualizado ao vivo
+        </footer>
+
+    </main>
+
+    <script>
+        // =====================================================================
+        // CONFIGURAÇÃO IMPORTANTE
+        // =====================================================================
+        // Cole aqui a URL do Worker que você criou na Cloudflare
+        const CLOUDFLARE_WORKER_URL = "castleapp.capijuniorvara.workers.dev"; 
+        
+        // Seu link do Castle
+        const CASTLE_PROFILE = 'https://s.castle.xyz/1qEcIG3fuA1Y';
+
+        async function loadProfileData() {
+            const btnIcon = document.querySelector('#refresh-btn i');
+            btnIcon.classList.add('animate-spin-fast');
+            setUIStatus('loading');
+
+            // Reset UI
+            document.getElementById('error-message').classList.add('hidden');
+            resetSkeletons();
+
+            try {
+                let data;
+                
+                // Se o usuário ainda não colocou a URL da Cloudflare, fazemos um fallback inteligente
+                if (CLOUDFLARE_WORKER_URL === "SUA_URL_DO_WORKER_AQUI" || !CLOUDFLARE_WORKER_URL) {
+                    console.warn("⚠️ API da Cloudflare não configurada. Usando fallback de demonstração com scraper de fallback.");
+                    data = await fetchFallbackData(CASTLE_PROFILE);
+                } else {
+                    // Chamada REAL para a sua API Cloudflare
+                    const response = await fetch(`${CLOUDFLARE_WORKER_URL}?url=${encodeURIComponent(CASTLE_PROFILE)}`);
+                    if (!response.ok) throw new Error('Falha na API Serverless');
+                    data = await response.json();
+                    if (!data.success) throw new Error(data.error);
+                }
+
+                renderUI(data.profile, data.decks);
+                setUIStatus('success');
+
+            } catch (error) {
+                console.error(error);
+                setUIStatus('error');
+                document.getElementById('error-message').classList.remove('hidden');
+            } finally {
+                setTimeout(() => btnIcon.classList.remove('animate-spin-fast'), 500);
+            }
+        }
+
+        function renderUI(profile, decks) {
+            // Esconde skeletons
+            document.querySelectorAll('[id$="-skeleton"]').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.deck-skeleton').forEach(el => el.remove());
+
+            // Renderiza Perfil
+            const avatar = document.getElementById('profile-picture');
+            avatar.src = profile.avatar || 'https://castle.xyz/favicon.ico';
+            avatar.classList.remove('hidden');
+            avatar.classList.add('animate-fade-in');
+
+            const username = document.getElementById('username');
+            username.textContent = profile.username;
+            username.classList.remove('hidden');
+            username.classList.add('animate-fade-in');
+
+            const bio = document.getElementById('bio');
+            bio.textContent = profile.bio || "Acesse meu perfil para ver minhas criações.";
+            bio.classList.remove('hidden');
+            bio.classList.add('animate-fade-in');
+
+            // Renderiza Decks
+            const container = document.getElementById('decks-container');
+            container.innerHTML = ''; 
+
+            if (!decks || decks.length === 0) {
+                container.innerHTML = `<p class="text-zinc-500 text-sm col-span-3 text-center py-8">Não foi possível carregar os decks automaticamente da API do Castle neste momento.</p>`;
+                return;
+            }
+
+            decks.forEach((deck) => {
+                const card = document.createElement('a');
+                card.href = deck.url;
+                card.target = '_blank';
+                card.className = 'group block bg-zinc-900 border border-zinc-800 hover:border-zinc-500 rounded-2xl overflow-hidden tap-effect animate-fade-in';
+                
+                card.innerHTML = `
+                    <div class="relative h-44 w-full bg-zinc-950 overflow-hidden">
+                        <img src="${deck.image}" onerror="this.src='${profile.avatar}'" class="w-full h-full object-cover opacity-70 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500">
+                    </div>
+                    <div class="p-4 flex justify-between items-center bg-zinc-900">
+                        <h3 class="font-bold text-sm text-white truncate pr-2">${deck.title}</h3>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-zinc-500 group-hover:text-white transition-colors"></i>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // FUNÇÕES AUXILIARES DE INTERFACE
+        // =====================================================================
+        function setUIStatus(state) {
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('status-text');
+            const badge = document.getElementById('status-badge');
+            
+            badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors';
+            dot.className = 'w-2 h-2 rounded-full';
+
+            if (state === 'loading') {
+                text.textContent = 'Sincronizando...';
+                badge.classList.add('bg-zinc-900', 'border-zinc-800', 'text-zinc-300');
+                dot.classList.add('bg-amber-500', 'animate-pulse');
+            } else if (state === 'success') {
+                text.textContent = 'Ao Vivo';
+                badge.classList.add('bg-emerald-900/30', 'border-emerald-800', 'text-emerald-400');
+                dot.classList.add('bg-emerald-500');
+            } else {
+                text.textContent = 'Erro de Conexão';
+                badge.classList.add('bg-red-900/30', 'border-red-800', 'text-red-400');
+                dot.classList.add('bg-red-500');
+            }
+        }
+
+        function resetSkeletons() {
+            ['profile-picture', 'username', 'bio'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            ['avatar-skeleton', 'name-skeleton', 'bio-skeleton'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+        }
+
+        // Caso a Cloudflare não esteja configurada, usa um proxy genérico público como quebra-galho
+        async function fetchFallbackData(url) {
+            const res = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`);
+            const data = await res.json();
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(data.contents, 'text/html');
+            
+            const getMeta = (prop) => doc.querySelector(`meta[property="${prop}"]`)?.getAttribute('content') || doc.querySelector(`meta[name="${prop}"]`)?.getAttribute('content');
+            
+            let title = getMeta('og:title') || '';
+            let username = title.replace(/ on Castle/i, '').replace(/Castle - /i, '').trim();
+
+            return {
+                profile: {
+                    username: username || "Castle Creator",
+                    avatar: getMeta('og:image'),
+                    bio: getMeta('og:description')
+                },
+                decks: [] 
+            };
+        }
+
+        // Inicia na abertura da página
+        window.onload = () => {
+            lucide.createIcons();
+            loadProfileData();
+        };
+    </script>
+</body>
+</html>
+
+
